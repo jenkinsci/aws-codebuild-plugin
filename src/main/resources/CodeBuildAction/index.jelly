@@ -11,6 +11,7 @@
   ~  See the License for the specific language governing permissions and limitations under the License.
   ~
   -->
+<?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:f="/lib/form">
     <l:layout>
         <st:include it="${it.build}" page="sidepanel.jelly"/>
@@ -19,35 +20,40 @@
             <h1>CodeBuild Dashboard</h1>
 
             <!--Build Status-->
-            <script type="text/javascript">
+            <j:choose>
+                <j:when test="${empty it.jenkinsBuildSucceeds}">
+                    <h2>Current Build Status: <font color="blue">${it.buildStatus}</font></h2>
+                </j:when>
+                <j:otherwise>
+                    <j:choose>
+                        <j:when test="${it.buildStatus == 'SUCCEEDED'}">
+                            <j:choose>
+                                <j:when test="${it.jenkinsBuildSucceeds == 'true'}">
+                                    <h2>Current Build Status: <font color="green">${it.buildStatus}</font></h2>
+                                </j:when>
+                                <j:otherwise>
+                                    <h2>Current Build Status: <font color="red">FAILED</font></h2>
+                                    The build succeeded in CodeBuild but failed in Jenkins. You can still find your artifacts at the link below. Consult the <a href="../console">console output.</a>
+                                    <br />
+                                </j:otherwise>
+                            </j:choose>
+                        </j:when>
+                        <j:when test="${it.buildStatus == 'FAILED'}">
+                            <h2>Current Build Status: <font color="red">FAILED</font></h2>
+                        </j:when>
+                        <j:when test="${it.buildStatus == 'STOPPED'}">
+                            <h2>Current Build Status: <font color="red">STOPPED</font></h2>
+                        </j:when>
+                        <j:otherwise>
+                            <j:if test="${it.jenkinsBuildSucceeds == 'false'}">
+                                <h2>Current Build Status: <font color="red">FAILED</font></h2>
+                            </j:if>
+                        </j:otherwise>
+                    </j:choose>
+                </j:otherwise>
+            </j:choose>
 
-                if("${it.jenkinsBuildSucceeds}" == "") {
-                    document.write('<h2>Current Build Status: <font color="blue">${it.buildStatus}</font></h2>');
-                } else {
-                    if("${it.buildStatus}" == "SUCCEEDED") {
-                        if("${it.jenkinsBuildSucceeds}" == "true") {
-                            document.write('<h2>Current Build Status: <font color="green">${it.buildStatus}</font></h2>');
-                        } else {
-                            document.write('<h2>Current Build Status: <font color="red">FAILED</font></h2>');
-                            document.write("The build succeeded in CodeBuild but failed in Jenkins. You can still find your artifacts at the link below. ")
-                            document.write('Consult the <a href="../console">console output.</a>');
-                            document.write('<br />');
-                        }
-                    } else if("${it.buildStatus}" == "FAILED") {
-                        document.write('<h2>Current Build Status: <font color="red">FAILED</font></h2>');
-                    } else if("${it.buildStatus}" == "STOPPED") {
-                        document.write('<h2>Current Build Status: <font color="red">STOPPED</font></h2>');
-                    } else {
-                        if("${it.jenkinsBuildSucceeds}" == "false") {
-                            document.write('<h2>Current Build Status: <font color="red">FAILED</font></h2>');
-                        }
-                    }
-                }
-            </script>
-
-            <script type="text/javascript">
-                document.write('<h3><a href="${it.codeBuildDashboardURL}" target="_blank">AWS CodeBuild Console</a></h3>');
-            </script>
+            <h3><a href="${it.codeBuildDashboardURL}" target="_blank">AWS CodeBuild Console</a></h3>
 
             <br />
 
@@ -77,18 +83,28 @@
                         <td>Current Phase</td>
                         <td> ${it.currentPhase} </td>
                     </tr>
-                    <script type="text/javascript">
-                        document.write('<tr><td>Source Location</td><td> ${it.sourceLocation} </td></tr>');
-                        if("${it.sourceVersion}" != "") {
-                            document.write('<tr><td>Source Version</td><td> ${it.sourceVersion} </td></tr>');
-                        }
-                        if("${it.sourceType}" != "S3") {
-                            document.write('<tr><td>Git Clone Depth</td><td> ${it.gitCloneDepth} </td></tr>');
-                        }
-                        if("${it.sourceType}" == "GITHUB") {
-                            document.write('<tr><td>Report Build Status</td><td> ${it.reportBuildStatus} </td></tr>');
-                        }
-                    </script>
+                    <tr>
+                        <td>Source Location</td>
+                        <td> ${it.sourceLocation} </td>
+                    </tr>
+                    <j:if test="${not empty it.sourceVersion}">
+                        <tr>
+                            <td>Source Version</td>
+                            <td> ${it.sourceVersion} </td>
+                        </tr>
+                    </j:if>
+                    <j:if test="${it.sourceType != 'S3'}">
+                        <tr>
+                            <td>Git Clone Depth</td>
+                            <td> ${it.gitCloneDepth} </td>
+                        </tr>
+                    </j:if>
+                    <j:if test="${it.sourceType == 'GITHUB'}">
+                        <tr>
+                            <td>Report Build Status</td>
+                            <td> ${it.reportBuildStatus} </td>
+                        </tr>
+                    </j:if>
                 </tbody>
             </table>
 
@@ -112,49 +128,36 @@
                 </tbody>
             </table>
 
-            <script type="text/javascript">
-                if("${it.errorPhaseType}" != "") {
-                    document.write('<br/>');
-                    document.write('<table class="pane bigtable stripped-odd">');
-                    document.write('<tbody>');
-                    document.write('<tr style="border-top: 0px;"><td>' +
-                    'Error in phase ' + '${it.errorPhaseType}' + ': ' + '${it.phaseErrorMessage}' + '</td></tr>');
-                    document.write("</tbody></table>");
-                }
-            </script>
+            <j:if test="${not empty it.errorPhaseType}">
+                <br/>
+                <table class="pane bigtable stripped-odd">
+                    <tbody>
+                        <tr style="border-top: 0px;"><td>Error in phase ${it.errorPhaseType}: ${it.phaseErrorMessage}</td></tr>
+                    </tbody>
+                </table>
+            </j:if>
 
             <!-- Display location of artifacts if build was successful -->
-            <script type="text/javascript">
-                if("${it.buildStatus}" == "SUCCEEDED") {
-                    if("${it.s3ArtifactURL}" != "") {
-                        if("${it.artifactTypeOverride}" != "NO_ARTIFACTS") {
-                            document.write('<h2>Build Artifacts</h2>');
-                            document.write('<table class="pane bigtable stripped-odd">');
-                            document.write('<tbody>');
-                            document.write('<tr align="left"><th>S3</th></tr>');
-                            document.write('<tr style="border-top: 0px;"><td>' +
-                                    '<a href="' + '${it.s3ArtifactURL}' + '">' + '${it.s3BucketName}' + '</a>' + '</td></tr>');
-                            document.write("</tbody></table>");
-                        }
-                    }
-                }
-            </script>
+            <j:if test="${it.buildStatus == 'SUCCEEDED' and not empty it.s3ArtifactURL and it.artifactTypeOverride != 'NO_ARTIFACTS'}">
+                <h2>Build Artifacts</h2>
+                <table class="pane bigtable stripped-odd">
+                    <tbody>
+                        <tr align="left"><th>S3</th></tr>
+                        <tr style="border-top: 0px;"><td><a href="${it.s3ArtifactURL}">${it.s3BucketName}</a></td></tr>
+                    </tbody>
+                </table>
+            </j:if>
 
             <!-- Display location of logs -->
-            <script type="text/javascript">
-                if("${it.s3LogsURL}" != "") {
-                    document.write('<h2><a href="${it.s3LogsURL}" target="_blank">S3 logs</a></h2>');
-                }
-                if("${it.cloudWatchLogsURL}" != "") {
-                    document.write('<h2><a href="${it.cloudWatchLogsURL}" target="_blank">CloudWatch Logs</a></h2>');
-                }
-
-                if("${it.s3LogsURL}" == "") {
-                  if("${it.cloudWatchLogsURL}" == "") {
-                    document.write('<br />');
-                  }
-                }
-            </script>
+            <j:if test="${not empty it.s3LogsURL}">
+                <h2><a href="${it.s3LogsURL}" target="_blank">S3 logs</a></h2>
+            </j:if>
+            <j:if test="${not empty it.cloudWatchLogsURL}">
+                <h2><a href="${it.cloudWatchLogsURL}" target="_blank">CloudWatch Logs</a></h2>
+            </j:if>
+            <j:if test="${empty it.s3LogsURL and empty it.cloudWatchLogsURL}">
+                <br />
+            </j:if>
             <table class="pane bigtable stripped-odd">
                 <tbody>
                     <tr style="border-top: 0px;" align="left"><th>Container logs</th></tr>
